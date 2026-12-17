@@ -73,6 +73,30 @@ class CognitoIdp:
         except (_Swallow, Unauthenticated):
             pass  # best effort: signing out an already expired/revoked session is the desired end state
 
+    def resend_confirmation(self, email: str) -> None:
+        try:
+            self._call(self.client.resend_confirmation_code, ClientId=self.client_id, Username=email)
+        except (_Swallow, Unauthenticated):
+            pass  # non-enumerating: same 202 response whether account exists/confirmed or not
+
+    def forgot_password(self, email: str) -> None:
+        try:
+            self._call(self.client.forgot_password, ClientId=self.client_id, Username=email)
+        except (_Swallow, Unauthenticated):
+            pass  # non-enumerating: never disclose whether an email is registered
+
+    def confirm_forgot_password(self, email: str, code: str, new_password: str) -> None:
+        try:
+            self._call(
+                self.client.confirm_forgot_password,
+                ClientId=self.client_id,
+                Username=email,
+                ConfirmationCode=code,
+                Password=new_password,
+            )
+        except (_Swallow, Unauthenticated):
+            raise ValidationError("The reset code is invalid or has expired", field="code")
+
 
 class _Swallow(Exception):
     def __init__(self, code):

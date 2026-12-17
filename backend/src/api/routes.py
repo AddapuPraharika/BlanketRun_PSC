@@ -57,6 +57,28 @@ def confirm(req):
     return {"message": "Email confirmed. You can now sign in."}
 
 
+@R.add("POST", "/auth/resend-confirmation", public=True, fields={"email"})
+def resend_confirmation(req):
+    _idp(req).resend_confirmation(_email(req.body.get("email")))
+    return 202, {"message": "If this account can be confirmed, a new confirmation code has been sent."}
+
+
+@R.add("POST", "/auth/forgot-password", public=True, fields={"email"})
+def forgot_password(req):
+    _idp(req).forgot_password(_email(req.body.get("email")))
+    return 202, {"message": "If an account exists for this email, a password reset code has been sent."}
+
+
+@R.add("POST", "/auth/reset-password", public=True, fields={"email", "code", "new_password"})
+def reset_password(req):
+    code = text(req.body.get("code"), "code", max_len=12)
+    pw = req.body.get("new_password")
+    if not isinstance(pw, str) or not 8 <= len(pw) <= 128:
+        raise ValidationError("Password must be 8 to 128 characters", field="new_password")
+    _idp(req).confirm_forgot_password(_email(req.body.get("email")), code, pw)
+    return {"message": "Password has been reset. You can now sign in."}
+
+
 @R.add("POST", "/auth/login", public=True, fields={"email", "password"})
 def login(req):
     pw = req.body.get("password")

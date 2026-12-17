@@ -1,5 +1,20 @@
-# infra (placeholder)
+# infra
 
-Intentionally empty. The AWS SAM template (API Gateway, Lambda, DynamoDB, Cognito, S3, SNS, EventBridge schedule, IAM)
-and `docs/AWS_DEPLOYMENT.md` are **Phase 10**. Nothing in this project has been deployed to AWS.
-Table layout and indexes are already defined in `backend/src/repositories/schema.py` and documented in `docs/DATABASE_SCHEMA.md`.
+AWS SAM infrastructure template ([template.yaml](template.yaml)) for BlanketRun Phase 6+.
+
+**Status:** Template prepared; **nothing has been deployed to AWS and no AWS resources exist yet.**
+
+## Resources defined in `template.yaml`
+
+- **Amazon Cognito:** `BlanketRunUserPool` (email login, email verification, password recovery) and `BlanketRunAppClient` (`GenerateSecret: false`, `USER_PASSWORD_AUTH`, `REFRESH_TOKEN_AUTH`, `PreventUserExistenceErrors: ENABLED`).
+- **Amazon DynamoDB:** All 10 tables defined in `backend/src/repositories/schema.py` (`PAY_PER_REQUEST`, GSIs, Point-in-Time Recovery, and `ttl` enabled on `idempotency`).
+- **API Gateway & Lambda:** `BlanketRunApi` + `BlanketRunApiFunction` (`src.handlers.api.lambda_handler`) with `APP_ENV=production`, `DEMO_MODE=false`, `STORE_BACKEND=dynamodb`, and a 15-minute EventBridge schedule for reservation expiry.
+
+## Local DynamoDB Verification (Optional)
+
+To test `DynamoStore` against a local DynamoDB endpoint without touching AWS:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe scripts\init_dynamodb.py --endpoint http://localhost:8000 --prefix blanketrun-dev
+```

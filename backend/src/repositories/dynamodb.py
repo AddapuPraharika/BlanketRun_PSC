@@ -136,18 +136,40 @@ def ensure_tables(client, prefix: str) -> None:
     existing = set(client.list_tables().get("TableNames", []))
     for name, gsis in TABLES.items():
         tn = f"{prefix}-{name}"
-        if tn in existing:
+        if tn not in existing:
+            attrs, defs = {"id"}, []
+            for iname, (h, r) in gsis.items():
+                attrs |= {h} | ({r} if r else set())
+                keys = [{"AttributeName": h, "KeyType": "HASH"}] + ([{"AttributeName": r, "KeyType": "RANGE"}] if r else [])
+                defs.append({"IndexName": iname, "KeySchema": keys, "Projection": {"ProjectionType": "ALL"}})
+            kw = dict(
+                TableName=tn, BillingMode="PAY_PER_REQUEST",
+                AttributeDefinitions=[{"AttributeName": a, "AttributeType": "S"} for a in sorted(attrs)],
+                KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+            )
+            if defs:
+                kw["GlobalSecondaryIndexes"] = defs
+            client.create_table(**kw)
+        if name == "idempotency":
+            ttl = client.describe_time_to_live(TableName=tn).get("TimeToLiveDescription", {})
+            if ttl.get("TimeToLiveStatus") not in ("ENABLED", "ENABLING"):
+                client.update_time_to_live(TableName=tn, TimeToLiveSpecification={"Enabled": True, "AttributeName": "ttl"})
+
+
+def verify_tables(client, prefix: str) -> dict[str, dict]:
+    """Read-only check confirming every required table and GSI exists for `prefix`."""
+    existing = set(client.list_tables().get("TableNames", []))
+    report = {}
+    for name, gsis in TABLES.items():
+        tn = f"{prefix}-{name}"
+        if tn not in existing:
+            report[name] = {"exists": False, "missing_gsis": sorted(gsis)}
             continue
-        attrs, defs = {"id"}, []
-        for iname, (h, r) in gsis.items():
-            attrs |= {h} | ({r} if r else set())
-            keys = [{"AttributeName": h, "KeyType": "HASH"}] + ([{"AttributeName": r, "KeyType": "RANGE"}] if r else [])
-            defs.append({"IndexName": iname, "KeySchema": keys, "Projection": {"ProjectionType": "ALL"}})
-        kw = dict(
-            TableName=tn, BillingMode="PAY_PER_REQUEST",
-            AttributeDefinitions=[{"AttributeName": a, "AttributeType": "S"} for a in sorted(attrs)],
-            KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
-        )
-        if defs:
-            kw["GlobalSecondaryIndexes"] = defs
-        client.create_table(**kw)
+        desc = client.describe_table(TableName=tn)["Table"]
+        found_gsis = {g["IndexName"] for g in desc.get("GlobalSecondaryIndexes", [])}
+        report[name] = {
+            "exists": True,
+            "status": desc.get("TableStatus"),
+            "missing_gsis": sorted(set(gsis) - found_gsis),
+        }
+    return report
