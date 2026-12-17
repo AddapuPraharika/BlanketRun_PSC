@@ -1,0 +1,57 @@
+import os
+from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class Config:
+    app_env: str = "development"
+    store_backend: str = "memory"            # memory | dynamodb
+    table_prefix: str = "blanketrun-dev"
+    aws_region: str = "ap-south-1"
+    dynamodb_endpoint: Optional[str] = None
+    local_db_path: Optional[str] = None      # JSON snapshot for the local store
+    reservation_ttl_minutes: int = 60
+    require_request_approval: bool = False
+    # Matching (must sum to 1.0)
+    w_urgency: float = 0.40
+    w_distance: float = 0.25
+    w_availability: float = 0.25
+    w_age: float = 0.10
+    distance_ref_km: float = 100.0           # distance at/after which the distance score is 0
+    age_ref_days: float = 7.0                # request age at/after which the age score is 1
+    max_distance_km: Optional[float] = None  # optional hard cut-off
+    # Auth / API
+    demo_mode: bool = False                  # development-only demo authentication; refused in production
+    cognito_user_pool_id: Optional[str] = None
+    cognito_client_id: Optional[str] = None
+    cors_origins: tuple = ("http://localhost:5173",)
+    max_body_bytes: int = 64 * 1024
+    self_registration: bool = True           # new Cognito users get a VOLUNTEER profile on first login
+
+    def __post_init__(self):
+        if self.app_env == "production" and self.demo_mode:
+            raise ValueError("DEMO_MODE must never be enabled when APP_ENV=production")
+        total = self.w_urgency + self.w_distance + self.w_availability + self.w_age
+        if abs(total - 1.0) > 1e-9:
+            raise ValueError(f"matching weights must sum to 1.0, got {total}")
+
+    @classmethod
+    def from_env(cls, env=None) -> "Config":
+        e = os.environ if env is None else env
+        return cls(
+            app_env=e.get("APP_ENV", "development"),
+            store_backend=e.get("STORE_BACKEND", "memory"),
+            table_prefix=e.get("TABLE_PREFIX", "blanketrun-dev"),
+            aws_region=e.get("AWS_REGION", "ap-south-1"),
+            dynamodb_endpoint=e.get("DYNAMODB_ENDPOINT") or None,
+            local_db_path=e.get("LOCAL_DB_PATH") or None,
+            reservation_ttl_minutes=int(e.get("RESERVATION_TTL_MINUTES", "60")),
+            require_request_approval=e.get("REQUIRE_REQUEST_APPROVAL", "false").lower() == "true",
+            demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
+            cognito_user_pool_id=e.get("COGNITO_USER_POOL_ID") or None,
+            cognito_client_id=e.get("COGNITO_APP_CLIENT_ID") or None,
+            cors_origins=tuple(o.strip() for o in e.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()),
+            max_body_bytes=int(e.get("MAX_BODY_BYTES", str(64 * 1024))),
+            self_registration=e.get("SELF_REGISTRATION", "true").lower() == "true",
+        )
