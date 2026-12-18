@@ -7,7 +7,7 @@ from ..models.enums import DeliveryStatus as S, Role
 from ..repositories.base import TransactionFailed, Update
 from ..utils.errors import Conflict, Forbidden, InvalidTransition, NotFound, ValidationError
 from ..utils.validation import text
-from . import audit
+from . import audit, notifications
 from .context import Actor, Context
 from .permissions import require_role, require_shelter_access
 
@@ -47,7 +47,9 @@ def _advance(ctx: Context, actor: Actor, delivery_id: str, target: str, ops_for)
         if cur["status"] == target:
             return cur
         raise InvalidTransition(f"Delivery is {cur['status']}; it cannot move to {target}", current=cur["status"], target=target)
-    return ctx.store.get("deliveries", delivery_id)
+    updated = ctx.store.get("deliveries", delivery_id)
+    notifications.notify_delivery_stage(ctx, updated, target)
+    return updated
 
 
 def confirm_pickup(ctx: Context, actor: Actor, delivery_id: str) -> dict:
@@ -106,7 +108,9 @@ def confirm_receipt(ctx: Context, actor: Actor, delivery_id: str, received_qty: 
         ])
     except TransactionFailed:
         raise Conflict("Receipt was just confirmed by another request")
-    return ctx.store.get("deliveries", delivery_id)
+    updated = ctx.store.get("deliveries", delivery_id)
+    notifications.notify_delivery_receipt(ctx, updated)
+    return updated
 
 
 def list_deliveries(ctx: Context, actor: Actor, status: Optional[str] = None) -> list[dict]:

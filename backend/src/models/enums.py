@@ -60,3 +60,31 @@ class ReceiptStatus(str, Enum):
     PENDING = "pending"
     CONFIRMED = "confirmed"
     DISCREPANCY = "discrepancy"
+
+
+class NotificationChannel(str, Enum):
+    IN_APP = "in_app"
+    EMAIL = "email"
+    SMS = "sms"
+
+
+class NotificationDeliveryStatus(str, Enum):
+    PENDING = "pending"
+    SENT = "sent"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class NotificationEvent(str, Enum):
+    NEW_SHELTER_REQUEST = "new_shelter_request"
+    NEW_DONATION = "new_donation"
+    MATCHING_DONATION_FOUND = "matching_donation_found"
+    RESERVATION_CLAIMED = "reservation_claimed"
+    RESERVATION_CANCELLED = "reservation_cancelled"
+    RESERVATION_EXPIRED = "reservation_expired"
+    PICKUP_CONFIRMED = "pickup_confirmed"
+    DELIVERY_IN_TRANSIT = "delivery_in_transit"
+    DELIVERY_COMPLETED = "delivery_completed"
+    RECEIPT_CONFIRMED = "receipt_confirmed"
+    DELIVERY_DISCREPANCY = "delivery_discrepancy"
+    ACCOUNT_CONFIRMED = "account_confirmed"

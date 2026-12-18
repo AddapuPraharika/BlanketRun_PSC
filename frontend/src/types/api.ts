@@ -271,3 +271,53 @@ export interface BackendErrorPayload {
   };
   request_id?: string;
 }
+
+export type NotificationEventType =
+  | 'new_shelter_request'
+  | 'new_donation'
+  | 'matching_donation_found'
+  | 'reservation_claimed'
+  | 'reservation_cancelled'
+  | 'reservation_expired'
+  | 'pickup_confirmed'
+  | 'delivery_in_transit'
+  | 'delivery_completed'
+  | 'receipt_confirmed'
+  | 'delivery_discrepancy'
+  | 'account_confirmed';
+
+export interface NotificationChannelState {
+  status: 'pending' | 'sent' | 'skipped' | 'failed';
+  attempts?: number;
+  message_id?: string;
+  error?: string;
+}
+
+export interface NotificationRecord {
+  id: string;
+  user_id: string;
+  event_type: NotificationEventType | string;
+  title: string;
+  message: string;
+  entity_type: string;
+  entity_id: string;
+  read: boolean;
+  read_at?: string | null;
+  delivery_status: 'pending' | 'sent' | 'skipped' | 'failed';
+  channels: Record<string, NotificationChannelState>;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  is_seed?: boolean;
+}
+
+export interface NotificationsListResponse extends PaginatedResponse<NotificationRecord> {
+  unread_count: number;
+}
+
+export interface NotificationPreferences {
+  in_app: boolean;
+  email: boolean;
+  sms: boolean;
+  phone?: string | null;
+  events: Record<string, boolean>;
+}

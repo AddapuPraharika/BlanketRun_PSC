@@ -3,7 +3,7 @@ import re
 
 from ..auth.roles import from_api, to_api
 from ..models.enums import Role
-from ..services import analytics, audit, deliveries as dlv, inventory, matching, queries, registry, reservations as rsv
+from ..services import analytics, audit, deliveries as dlv, inventory, matching, notifications, queries, registry, reservations as rsv
 from ..services import shelter_requests as reqs
 from ..utils.errors import BadRequest, Conflict, NotFound, ValidationError
 from ..utils.validation import text
@@ -53,7 +53,9 @@ def register(req):
 @R.add("POST", "/auth/confirm", public=True, fields={"email", "code"})
 def confirm(req):
     code = text(req.body.get("code"), "code", max_len=12)
-    _idp(req).confirm(_email(req.body.get("email")), code)
+    email = _email(req.body.get("email"))
+    _idp(req).confirm(email, code)
+    notifications.notify_account_confirmed(req.ctx, email=email)
     return {"message": "Email confirmed. You can now sign in."}
 
 
@@ -335,3 +337,38 @@ def audit_logs(req): return _list(req, audit.list_logs(req.ctx, req.actor, req.q
 
 @R.add("POST", "/admin/expire-reservations", roles={A})
 def expire(req): return {"expired": rsv.expire_due(req.ctx)}
+
+
+# ------------------------------------------------------------------ notifications
+@R.add("GET", "/notifications")
+def list_notifications(req):
+    unread = req.q("unread_only", allowed={"true", "false"}) == "true"
+    rows, unread_count = notifications.list_my_notifications(req.ctx, req.actor, unread_only=unread)
+    page = _list(req, rows)
+    page["unread_count"] = unread_count
+    return page
+
+
+@R.add("GET", "/notifications/preferences")
+def get_notification_preferences(req):
+    return notifications.get_preferences(req.ctx, req.actor)
+
+
+@R.add("PUT", "/notifications/preferences", fields={"in_app", "email", "sms", "phone", "events"})
+def update_notification_preferences(req):
+    return notifications.update_preferences(req.ctx, req.actor, req.body)
+
+
+@R.add("POST", "/notifications/read-all")
+def mark_all_notifications_read(req):
+    return {"updated": notifications.mark_all_read(req.ctx, req.actor)}
+
+
+@R.add("GET", "/notifications/{id}")
+def get_notification(req):
+    return notifications.get_my_notification(req.ctx, req.actor, req.params["id"])
+
+
+@R.add("POST", "/notifications/{id}/read")
+def mark_notification_read(req):
+    return notifications.mark_read(req.ctx, req.actor, req.params["id"])

@@ -18,7 +18,7 @@ from ..utils.errors import (ConcurrencyError, Conflict, Forbidden, IdempotencyCo
 from ..utils.geo import haversine_km
 from ..utils.ids import new_id
 from ..utils.validation import positive_int, text
-from . import audit
+from . import audit, notifications
 from .context import SYSTEM, Actor, Context
 from .matching import ineligible_reason
 from .permissions import require_role
@@ -93,7 +93,9 @@ def claim(ctx: Context, actor: Actor, *, donation_id: str, request_id: str, qty:
         if isinstance(outcome, dict):  # a racing duplicate of this same idempotent request won
             return outcome
         raise outcome
-    return _bundle(ctx, res_id, False)
+    bundle = _bundle(ctx, res_id, False)
+    notifications.notify_reservation_claimed(ctx, bundle["reservation"], bundle["delivery"])
+    return bundle
 
 
 def _claim_failure(ctx, e, idem_id, fingerprint, donation_id, request_id, qty):
@@ -137,8 +139,10 @@ def cancel(ctx: Context, actor: Actor, reservation_id: str, reason: str = "cance
     if res["status"] == ReservationStatus.CANCELLED.value:
         return res
     try:
-        return _release(ctx, res, res_status="cancelled", dlv_status="cancelled", actor_id=actor.user_id,
-                        action="cancelled", reason=text(reason, "reason", max_len=200))
+        cancelled = _release(ctx, res, res_status="cancelled", dlv_status="cancelled", actor_id=actor.user_id,
+                             action="cancelled", reason=text(reason, "reason", max_len=200))
+        notifications.notify_reservation_cancelled(ctx, cancelled)
+        return cancelled
     except TransactionFailed:
         cur = ctx.store.get("reservations", reservation_id)
         if cur["status"] == ReservationStatus.CANCELLED.value:
@@ -151,8 +155,9 @@ def expire_due(ctx: Context) -> list[str]:
     expired = []
     for res in ctx.store.due_reservations(ctx.now_iso()):
         try:
-            _release(ctx, res, res_status="expired", dlv_status="expired", actor_id=SYSTEM.user_id, action="expired")
+            exp_rec = _release(ctx, res, res_status="expired", dlv_status="expired", actor_id=SYSTEM.user_id, action="expired")
             expired.append(res["id"])
+            notifications.notify_reservation_expired(ctx, exp_rec)
         except TransactionFailed:
             continue  # already collected/cancelled/expired by someone else
     return expired

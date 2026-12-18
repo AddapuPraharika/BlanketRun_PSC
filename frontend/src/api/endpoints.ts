@@ -14,6 +14,9 @@ import type {
   Donation,
   InspectionOutcome,
   LoginResponse,
+  NotificationPreferences,
+  NotificationRecord,
+  NotificationsListResponse,
   Opportunity,
   PaginatedResponse,
   Place,
@@ -394,6 +397,45 @@ export const adminApi = {
   },
   async expireReservations(): Promise<{ expired: string[] }> {
     const { data } = await apiClient.post<{ expired: string[] }>('/admin/expire-reservations', {});
+    return data;
+  },
+};
+
+export const notificationsApi = {
+  async list(
+    params?: PaginationParams & { unread_only?: boolean },
+  ): Promise<NotificationsListResponse> {
+    const query: Record<string, string | number> = {};
+    if (params?.limit !== undefined) query.limit = params.limit;
+    if (params?.cursor) query.cursor = params.cursor;
+    if (params?.unread_only !== undefined) query.unread_only = params.unread_only ? 'true' : 'false';
+    const { data } = await apiClient.get<NotificationsListResponse>('/notifications', { params: query });
+    return data;
+  },
+  async get(id: string): Promise<NotificationRecord> {
+    const { data } = await apiClient.get<NotificationRecord>(`/notifications/${id}`);
+    return data;
+  },
+  async markRead(id: string): Promise<NotificationRecord> {
+    const { data } = await apiClient.post<NotificationRecord>(`/notifications/${id}/read`, {});
+    return data;
+  },
+  async markAllRead(): Promise<{ updated: number }> {
+    const { data } = await apiClient.post<{ updated: number }>('/notifications/read-all', {});
+    return data;
+  },
+  async getPreferences(): Promise<NotificationPreferences> {
+    const { data } = await apiClient.get<NotificationPreferences>('/notifications/preferences');
+    return data;
+  },
+  async updatePreferences(payload: {
+    in_app?: boolean;
+    email?: boolean;
+    sms?: boolean;
+    phone?: string | null;
+    events?: Record<string, boolean>;
+  }): Promise<NotificationPreferences> {
+    const { data } = await apiClient.put<NotificationPreferences>('/notifications/preferences', payload);
     return data;
   },
 };

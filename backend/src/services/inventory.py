@@ -8,7 +8,7 @@ from ..repositories.base import Put, TransactionFailed, Update
 from ..utils.errors import Conflict, Forbidden, InsufficientStock, NotFound, ValidationError
 from ..utils.ids import new_id
 from ..utils.validation import choice, positive_int, text
-from . import audit
+from . import audit, notifications
 from .context import Actor, Context
 from .permissions import require_centre_access, require_role
 
@@ -41,7 +41,9 @@ def register_donation(ctx: Context, actor: Actor, data: dict) -> dict:
     )
     ctx.store.transact([Put("donations", d.to_item()),
                         audit.entry(ctx, actor.user_id, "donation", d.id, "registered", qty=qty, condition=condition, category=d.category)])
-    return d.to_item()
+    item = d.to_item()
+    notifications.notify_donation(ctx, item)
+    return item
 
 
 def _owned_donation(ctx: Context, actor: Actor, donation_id: str) -> dict:
@@ -89,7 +91,9 @@ def inspect_donation(ctx: Context, actor: Actor, donation_id: str, outcome: str)
         ctx.store.transact([op, audit.entry(ctx, actor.user_id, "donation", donation_id, "inspected", outcome=outcome)])
     except TransactionFailed:
         raise Conflict("Donation changed while being inspected; please retry")
-    return ctx.store.get("donations", donation_id)
+    updated = ctx.store.get("donations", donation_id)
+    notifications.notify_donation_inspected(ctx, updated, outcome)
+    return updated
 
 
 def list_donations(ctx: Context, actor: Actor, centre_id: Optional[str] = None) -> list[dict]:

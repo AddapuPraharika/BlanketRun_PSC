@@ -18,6 +18,8 @@ import { DonationDetailPage } from './pages/donations/DonationDetailPage';
 import { DonationsListPage } from './pages/donations/DonationsListPage';
 import { LandingPage } from './pages/LandingPage';
 import { SmartMatchingPage } from './pages/matching/SmartMatchingPage';
+import { NotificationPreferencesPage } from './pages/notifications/NotificationPreferencesPage';
+import { NotificationsPage } from './pages/notifications/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { CreateRequestPage } from './pages/requests/CreateRequestPage';
 import { RequestsManagementPage } from './pages/requests/RequestsManagementPage';
@@ -47,6 +49,8 @@ export function AppRoutes() {
           <Route path="/reservations" element={<ReservationsPage />} />
           <Route path="/deliveries" element={<DeliveriesPage />} />
           <Route path="/deliveries/:id" element={<DeliveryDetailPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
 
           {/* Donation Inventory (NGO_ADMIN & CENTRE_MANAGER) */}
           <Route element={<ProtectedRoute allowedRoles={['NGO_ADMIN', 'CENTRE_MANAGER']} />}>

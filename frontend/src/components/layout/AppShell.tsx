@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  Bell,
   Building2,
   ClipboardList,
   Compass,
@@ -22,6 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type { Role } from '../../types/api';
 import { RoleBadge, SeedBadge } from '../ui/Badges';
+import { NotificationBell } from '../notifications/NotificationBell';
 
 interface NavItem {
   to: string;
@@ -43,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   { to: '/reservations', label: 'Reservations', icon: Activity },
   { to: '/deliveries', label: 'Deliveries', icon: Truck },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/shelters', label: 'Shelters & Centres', icon: Building2 },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['NGO_ADMIN'] },
   { to: '/users', label: 'User Management', icon: Users, roles: ['NGO_ADMIN'] },
@@ -179,6 +182,7 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell />
             {user.role === 'VOLUNTEER' && (
               <Link to="/opportunities" className="btn-accent py-1.5 text-xs">
                 Browse Pickups

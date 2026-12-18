@@ -6,7 +6,7 @@ from ..models.enums import Role
 from ..utils.errors import NotFound, ValidationError
 from ..utils.ids import new_id
 from ..utils.validation import choice, coords, positive_int, text
-from . import audit
+from . import audit, notifications
 from .context import Actor, Context
 from .permissions import require_role, require_shelter_access
 from ..repositories.base import Put, Update
@@ -112,7 +112,9 @@ def provision_volunteer(ctx: Context, user_id: str, email: str, name: str) -> di
         if not existing:
             raise
         return existing
-    return u.to_item()
+    item = u.to_item()
+    notifications.notify_account_confirmed(ctx, user_id=user_id)
+    return item
 
 
 def update_profile(ctx: Context, actor: Actor, name) -> dict:

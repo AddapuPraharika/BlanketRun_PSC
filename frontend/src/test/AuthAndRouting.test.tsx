@@ -32,6 +32,10 @@ vi.mock('../api/endpoints', async () => {
       getMe: vi.fn(),
       updateMe: vi.fn(),
     },
+    notificationsApi: {
+      ...actual.notificationsApi,
+      list: vi.fn().mockResolvedValue({ items: [], limit: 8, next_cursor: null, unread_count: 0 }),
+    },
   };
 });
 

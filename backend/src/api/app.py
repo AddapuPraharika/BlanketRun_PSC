@@ -11,7 +11,7 @@ from ..auth.tokens import AuthError, CognitoVerifier, DemoAuthenticator
 from ..config import Config
 from ..models.enums import Role
 from ..repositories.factory import create_store
-from ..services import registry
+from ..services import notifications, registry
 from ..services.context import Actor, Context
 from ..utils.clock import SystemClock
 from ..utils.errors import AppError, BadRequest, Forbidden, MethodNotAllowed, NotFound, Unauthenticated
@@ -41,7 +41,7 @@ def build_deps(cfg: Config, store=None, verifier=None, idp=None) -> Deps:
     """Wires auth. Demo auth can only exist when APP_ENV != production (Config also enforces this)."""
     if cfg.app_env == "production" and cfg.demo_mode:
         raise ConfigError("Demo mode is forbidden in production")
-    ctx = Context(store or create_store(cfg), SystemClock(), cfg)
+    ctx = Context(store or create_store(cfg), SystemClock(), cfg, notifier=notifications.build_notifier(cfg))
     demo = DemoAuthenticator() if cfg.demo_mode else None
     if verifier is None:
         if demo:

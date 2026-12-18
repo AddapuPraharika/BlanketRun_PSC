@@ -7,7 +7,7 @@ from ..repositories.base import Put, TransactionFailed, Update
 from ..utils.errors import Conflict, Forbidden, NotFound, ValidationError
 from ..utils.ids import new_id
 from ..utils.validation import choice, positive_int, text
-from . import audit
+from . import audit, notifications
 from .context import Actor, Context
 from .permissions import require_role, require_shelter_access
 
@@ -32,7 +32,9 @@ def create_request(ctx: Context, actor: Actor, data: dict) -> dict:
     )
     ctx.store.transact([Put("requests", r.to_item()),
                         audit.entry(ctx, actor.user_id, "request", r.id, "created", qty=qty, urgency=r.urgency, category=r.category)])
-    return r.to_item()
+    item = r.to_item()
+    notifications.notify_shelter_request(ctx, item)
+    return item
 
 
 def _get_for_shelter(ctx: Context, actor: Actor, request_id: str) -> dict:
@@ -94,7 +96,10 @@ def _review(ctx: Context, actor: Actor, request_id: str, new_status: str, action
     return ctx.store.get("requests", request_id)
 
 
-def approve_request(ctx, actor, request_id): return _review(ctx, actor, request_id, "open", "approved")
+def approve_request(ctx, actor, request_id):
+    req_rec = _review(ctx, actor, request_id, "open", "approved")
+    notifications.notify_request_approved(ctx, req_rec)
+    return req_rec
 def reject_request(ctx, actor, request_id): return _review(ctx, actor, request_id, "rejected", "rejected")
 
 

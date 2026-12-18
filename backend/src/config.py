@@ -28,6 +28,11 @@ class Config:
     cors_origins: tuple = ("http://localhost:5173",)
     max_body_bytes: int = 64 * 1024
     self_registration: bool = True           # new Cognito users get a VOLUNTEER profile on first login
+    # Notifications (Phase 7)
+    notification_provider: str = "local"     # local | aws
+    ses_sender_email: Optional[str] = None
+    sns_topic_arn: Optional[str] = None
+    notification_max_retries: int = 3
 
     def __post_init__(self):
         if self.app_env == "production" and self.demo_mode:
@@ -54,4 +59,8 @@ class Config:
             cors_origins=tuple(o.strip() for o in e.get("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",") if o.strip()),
             max_body_bytes=int(e.get("MAX_BODY_BYTES", str(64 * 1024))),
             self_registration=e.get("SELF_REGISTRATION", "true").lower() == "true",
+            notification_provider=e.get("NOTIFICATION_PROVIDER", "local"),
+            ses_sender_email=e.get("SES_SENDER_EMAIL") or None,
+            sns_topic_arn=e.get("SNS_TOPIC_ARN") or None,
+            notification_max_retries=int(e.get("NOTIFICATION_MAX_RETRIES", "3")),
         )

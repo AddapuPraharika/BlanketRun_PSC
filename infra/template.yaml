@@ -26,6 +26,20 @@ Parameters:
     Type: String
     Default: 'true'
     AllowedValues: ['true', 'false']
+  NotificationProvider:
+    Type: String
+    Default: local
+    AllowedValues: [local, aws]
+  SesSenderEmail:
+    Type: String
+    Default: ''
+    Description: Verified SES sender email address when NotificationProvider=aws
+
+Conditions:
+  UseAwsNotifications: !Equals [!Ref NotificationProvider, aws]
+  HasSesSender: !And
+    - !Condition UseAwsNotifications
+    - !Not [!Equals [!Ref SesSenderEmail, '']]
 
 Globals:
   Function:
@@ -282,6 +296,8 @@ Resources:
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-notifications
       BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -375,6 +391,9 @@ Resources:
           REQUIRE_REQUEST_APPROVAL: !Ref RequireRequestApproval
           RESERVATION_TTL_MINUTES: !Ref ReservationTtlMinutes
           SELF_REGISTRATION: !Ref SelfRegistration
+          NOTIFICATION_PROVIDER: !Ref NotificationProvider
+          SES_SENDER_EMAIL: !Ref SesSenderEmail
+          NOTIFICATION_MAX_RETRIES: '3'
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -389,6 +408,23 @@ Resources:
               Resource:
                 - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/blanketrun-${EnvironmentName}-*
                 - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/blanketrun-${EnvironmentName}-*/index/*
+            - !If
+              - HasSesSender
+              - Effect: Allow
+                Action:
+                  - ses:SendEmail
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesSenderEmail}
+              - !Ref AWS::NoValue
+            - !If
+              - UseAwsNotifications
+              - Effect: Allow
+                Action:
+                  - sns:Publish
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              - !Ref AWS::NoValue
       Events:
         ApiCatchAll:
           Type: Api

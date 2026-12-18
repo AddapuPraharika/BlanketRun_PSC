@@ -23,6 +23,8 @@ class User(Entity):
     role: str
     centre_id: Optional[str] = None
     shelter_id: Optional[str] = None
+    phone: Optional[str] = None
+    notification_preferences: Optional[dict] = None
     active: bool = True
     created_at: str
     is_seed: bool = False
@@ -131,3 +133,20 @@ class AuditLog(Entity):
     actor_id: str
     details: dict = field(default_factory=dict)
     created_at: str
+
+
+@dataclass(kw_only=True)
+class Notification(Entity):
+    user_id: str
+    event_type: str
+    title: str
+    message: str
+    entity_type: str
+    entity_id: str
+    read: bool = False
+    read_at: Optional[str] = None
+    delivery_status: str = "sent"
+    channels: dict = field(default_factory=dict)
+    metadata: dict = field(default_factory=dict)
+    created_at: str
+    is_seed: bool = False

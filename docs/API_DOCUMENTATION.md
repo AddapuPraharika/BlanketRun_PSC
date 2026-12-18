@@ -67,6 +67,9 @@ Roles are enforced twice: at the route gate and again inside the services (plus 
 | GET | `/health` | public | – |
 | POST | `/auth/register` | public | email, name, password |
 | POST | `/auth/confirm` | public | code, email |
+| POST | `/auth/resend-confirmation` | public | email |
+| POST | `/auth/forgot-password` | public | email |
+| POST | `/auth/reset-password` | public | code, email, new_password |
 | POST | `/auth/login` | public | email, password |
 | POST | `/auth/refresh` | public | refresh_token |
 | POST | `/auth/logout` | any signed-in | – |
@@ -113,8 +116,14 @@ Roles are enforced twice: at the route gate and again inside the services (plus 
 | GET | `/admin/analytics` | ADMIN | – |
 | GET | `/admin/audit-logs` | ADMIN | – |
 | POST | `/admin/expire-reservations` | ADMIN | – |
+| GET | `/notifications` | any signed-in | – |
+| GET | `/notifications/preferences` | any signed-in | – |
+| PUT | `/notifications/preferences` | any signed-in | email, events, in_app, phone, sms |
+| POST | `/notifications/read-all` | any signed-in | – |
+| GET | `/notifications/{id}` | any signed-in (own) | – |
+| POST | `/notifications/{id}/read` | any signed-in (own) | – |
 
-Total: **49 endpoints**
+Total: **58 endpoints** (49 core + 3 Phase 6 Cognito recovery + 6 Phase 7 notifications)
 
 
 Notes: `GET /centres|shelters` return location-only records except to ADMIN and the place's own manager (no contact details).

@@ -23,6 +23,7 @@ class Context:
     store: Store
     clock: object
     config: Config
+    notifier: Optional[object] = None
 
     def now(self):
         return self.clock.now()
