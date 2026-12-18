@@ -93,6 +93,11 @@ Roles are enforced twice: at the route gate and again inside the services (plus 
 | GET | `/donations/{id}` | ADMIN, CENTRE | – |
 | POST | `/donations/{id}/stock` | ADMIN, CENTRE | delta, reason |
 | POST | `/donations/{id}/inspection` | ADMIN, CENTRE | outcome |
+| POST | `/uploads/presign` | ADMIN, CENTRE | centre_id, content_type, filename, size_bytes |
+| POST | `/uploads/{id}/verify` | ADMIN, CENTRE | – |
+| GET | `/donations/{id}/images` | ADMIN, CENTRE | – |
+| POST | `/donations/{id}/images` | ADMIN, CENTRE | image_keys |
+| DELETE | `/donations/{id}/images/{image_id}` | ADMIN, CENTRE | – |
 | GET | `/requests` | ADMIN, CENTRE, SHELTER, VOL | – |
 | POST | `/requests` | ADMIN, SHELTER | category, notes, quantity, shelter_id, size, urgency |
 | GET | `/requests/{id}` | ADMIN, CENTRE, SHELTER, VOL | – |
@@ -123,7 +128,7 @@ Roles are enforced twice: at the route gate and again inside the services (plus 
 | GET | `/notifications/{id}` | any signed-in (own) | – |
 | POST | `/notifications/{id}/read` | any signed-in (own) | – |
 
-Total: **58 endpoints** (49 core + 3 Phase 6 Cognito recovery + 6 Phase 7 notifications)
+Total: **63 endpoints** (49 core + 3 Phase 6 Cognito recovery + 6 Phase 7 notifications + 5 Phase 8 image upload endpoints; plus local-dev-only `/uploads/local/{id}` `PUT`/`GET`)
 
 
 Notes: `GET /centres|shelters` return location-only records except to ADMIN and the place's own manager (no contact details).

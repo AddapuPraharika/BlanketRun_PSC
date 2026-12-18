@@ -360,6 +360,72 @@ Resources:
         - AttributeName: id
           KeyType: HASH
 
+  ImagesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub blanketrun-${EnvironmentName}-images
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: donation_id
+          AttributeType: S
+        - AttributeName: centre_id
+          AttributeType: S
+        - AttributeName: created_at
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: donation_id-index
+          KeySchema:
+            - AttributeName: donation_id
+              KeyType: HASH
+            - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: centre_id-index
+          KeySchema:
+            - AttributeName: centre_id
+              KeyType: HASH
+            - AttributeName: created_at
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # ------------------------------------------------------------------
+  # 2b. Amazon S3 Private Donation Image Bucket (Phase 8)
+  # ------------------------------------------------------------------
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub blanketrun-${EnvironmentName}-uploads-${AWS::AccountId}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['Content-Type']
+            AllowedMethods: [GET, PUT]
+            AllowedOrigins: !Split [',', !Ref CorsAllowedOrigins]
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
   # ------------------------------------------------------------------
   # 3. API Gateway + Lambda Function (Least-Privilege IAM)
   # ------------------------------------------------------------------
@@ -394,6 +460,9 @@ Resources:
           NOTIFICATION_PROVIDER: !Ref NotificationProvider
           SES_SENDER_EMAIL: !Ref SesSenderEmail
           NOTIFICATION_MAX_RETRIES: '3'
+          STORAGE_BACKEND: s3
+          UPLOAD_BUCKET: !Ref UploadsBucket
+          MAX_IMAGE_BYTES: '5242880'
       Policies:
         - Version: '2012-10-17'
           Statement:
@@ -408,6 +477,13 @@ Resources:
               Resource:
                 - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/blanketrun-${EnvironmentName}-*
                 - !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/blanketrun-${EnvironmentName}-*/index/*
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource:
+                - !Sub ${UploadsBucket.Arn}/donations/*
             - !If
               - HasSesSender
               - Effect: Allow
@@ -458,3 +534,6 @@ Outputs:
   TablePrefix:
     Description: DynamoDB table prefix (TABLE_PREFIX)
     Value: !Sub blanketrun-${EnvironmentName}
+  UploadsBucketName:
+    Description: Private S3 bucket for donation images (UPLOAD_BUCKET)
+    Value: !Ref UploadsBucket

@@ -150,3 +150,22 @@ class Notification(Entity):
     metadata: dict = field(default_factory=dict)
     created_at: str
     is_seed: bool = False
+
+
+@dataclass(kw_only=True)
+class ImageMetadata(Entity):
+    key: str
+    centre_id: str
+    donation_id: Optional[str] = None
+    uploaded_by: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    verified_size_bytes: Optional[int] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+    sha256: Optional[str] = None
+    status: str = "pending"
+    created_at: str
+    updated_at: str
+    is_seed: bool = False

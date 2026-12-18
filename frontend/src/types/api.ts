@@ -321,3 +321,30 @@ export interface NotificationPreferences {
   phone?: string | null;
   events: Record<string, boolean>;
 }
+
+export interface PresignUploadResponse {
+  image_id: string;
+  key: string;
+  status: 'pending' | 'verified' | 'rejected';
+  upload_url: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  expires_in: number;
+}
+
+export interface ImageRecord {
+  id: string;
+  key: string;
+  centre_id: string;
+  donation_id?: string | null;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  verified_size_bytes?: number | null;
+  width?: number | null;
+  height?: number | null;
+  status: 'pending' | 'verified' | 'rejected';
+  url?: string;
+  expires_in?: number;
+  created_at: string;
+}

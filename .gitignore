@@ -12,6 +12,8 @@ samconfig.toml
 coverage/
 .DS_Store
 .local-db.json
+.local-uploads/
+backend/.local-uploads/
 .coverage
 .coverage.*
 htmlcov/

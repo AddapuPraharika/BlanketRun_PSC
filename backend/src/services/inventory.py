@@ -8,7 +8,7 @@ from ..repositories.base import Put, TransactionFailed, Update
 from ..utils.errors import Conflict, Forbidden, InsufficientStock, NotFound, ValidationError
 from ..utils.ids import new_id
 from ..utils.validation import choice, positive_int, text
-from . import audit, notifications
+from . import audit, notifications, uploads
 from .context import Actor, Context
 from .permissions import require_centre_access, require_role
 
@@ -27,20 +27,27 @@ def register_donation(ctx: Context, actor: Actor, data: dict) -> dict:
         raise ValidationError("Damaged or unsafe items cannot be registered as usable donations", field="condition")
     condition = choice(raw, Condition, "condition")
     qty = positive_int(data.get("quantity"), "quantity")
-    images = data.get("image_keys") or []
+    raw_images = data.get("image_keys")
+    images = [] if raw_images is None else raw_images
     if not isinstance(images, list) or len(images) > 5 or not all(isinstance(i, str) and 0 < len(i) <= 300 for i in images):
         raise ValidationError("image_keys must be a list of up to 5 upload keys", field="image_keys")
     now = ctx.now_iso()
+    don_id = new_id("don")
+    link_ops = uploads.prepare_donation_image_links(ctx, centre_id, don_id, images) if images else []
     d = Donation(
-        id=new_id("don"), centre_id=centre_id, category=choice(data.get("category"), Category, "category"),
+        id=don_id, centre_id=centre_id, category=choice(data.get("category"), Category, "category"),
         description=text(data.get("description"), "description", max_len=500, required=False),
         size=text(data.get("size"), "size", max_len=20, required=False), condition=condition,
         distributable=condition in DISTRIBUTABLE, qty_total=qty, qty_available=qty,
         image_keys=images, created_by=actor.user_id, created_at=now, updated_at=now,
         is_seed=bool(data.get("is_seed", False)),
     )
-    ctx.store.transact([Put("donations", d.to_item()),
-                        audit.entry(ctx, actor.user_id, "donation", d.id, "registered", qty=qty, condition=condition, category=d.category)])
+    try:
+        ctx.store.transact([Put("donations", d.to_item()),
+                            *link_ops,
+                            audit.entry(ctx, actor.user_id, "donation", d.id, "registered", qty=qty, condition=condition, category=d.category)])
+    except TransactionFailed:
+        raise Conflict("One or more images were modified or already attached; please retry")
     item = d.to_item()
     notifications.notify_donation(ctx, item)
     return item

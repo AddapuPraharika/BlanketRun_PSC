@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { apiClient } from './client';
 import type {
   AnalyticsSource,
@@ -12,6 +13,7 @@ import type {
   DemoLoginResponse,
   DemoUsersResponse,
   Donation,
+  ImageRecord,
   InspectionOutcome,
   LoginResponse,
   NotificationPreferences,
@@ -20,6 +22,7 @@ import type {
   Opportunity,
   PaginatedResponse,
   Place,
+  PresignUploadResponse,
   RequestStatus,
   Reservation,
   ReservationStatus,
@@ -436,6 +439,55 @@ export const notificationsApi = {
     events?: Record<string, boolean>;
   }): Promise<NotificationPreferences> {
     const { data } = await apiClient.put<NotificationPreferences>('/notifications/preferences', payload);
+    return data;
+  },
+};
+
+export const uploadsApi = {
+  async presign(payload: {
+    centre_id?: string;
+    filename: string;
+    content_type: string;
+    size_bytes: number;
+  }): Promise<PresignUploadResponse> {
+    const body: Record<string, unknown> = {
+      filename: payload.filename,
+      content_type: payload.content_type,
+      size_bytes: payload.size_bytes,
+    };
+    if (payload.centre_id) body.centre_id = payload.centre_id;
+    const { data } = await apiClient.post<PresignUploadResponse>('/uploads/presign', body);
+    return data;
+  },
+  async uploadToPresignedUrl(
+    uploadUrl: string,
+    headers: Record<string, string>,
+    file: File,
+  ): Promise<void> {
+    // Use bare axios so Authorization header is never leaked to S3 presigned URLs.
+    await axios.put(uploadUrl, file, {
+      headers,
+      timeout: 30000,
+    });
+  },
+  async verify(imageId: string): Promise<ImageRecord> {
+    const { data } = await apiClient.post<ImageRecord>(`/uploads/${imageId}/verify`, {});
+    return data;
+  },
+  async listDonationImages(donationId: string): Promise<{ items: ImageRecord[] }> {
+    const { data } = await apiClient.get<{ items: ImageRecord[] }>(`/donations/${donationId}/images`);
+    return data;
+  },
+  async attachDonationImages(donationId: string, imageKeys: string[]): Promise<Donation> {
+    const { data } = await apiClient.post<Donation>(`/donations/${donationId}/images`, {
+      image_keys: imageKeys,
+    });
+    return data;
+  },
+  async deleteDonationImage(donationId: string, imageId: string): Promise<{ deleted: string; image_keys: string[] }> {
+    const { data } = await apiClient.delete<{ deleted: string; image_keys: string[] }>(
+      `/donations/${donationId}/images/${imageId}`,
+    );
     return data;
   },
 };

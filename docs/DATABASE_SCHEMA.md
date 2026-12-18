@@ -18,6 +18,7 @@ Every table has partition key `id` (string). GSIs project all attributes.
 | `reservations` | `volunteer_id-index` (volunteer_id, created_at); `status-expires_at-index` (status, expires_at) | Expiry sweep queries the second index |
 | `deliveries` | `volunteer_id-index`, `shelter_id-index`, `centre_id-index` (each + created_at) | Delivery lifecycle + receipt |
 | `notifications` | `user_id-index` (user_id, created_at) | In-app notifications (Phase 7) |
+| `images` | `donation_id-index`, `centre_id-index` (each + created_at) | Donation image upload metadata & verification state (Phase 8) |
 | `audit_logs` | `entity_key-index` (entity_key = `type#id`, created_at) | Append-only |
 | `idempotency` | – (TTL attribute `ttl`) | One item per `user#claim#client-key`, expires after 24 h |
 

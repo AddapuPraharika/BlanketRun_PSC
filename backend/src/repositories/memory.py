@@ -62,7 +62,8 @@ class MemoryStore(Store):
                         raise TransactionFailed(i, op)
                     continue
                 if cur is None or any(cur.get(k) != v for k, v in op.expect.items()) \
-                        or any(cur.get(k, 0) < n for k, n in op.at_least.items()):
+                        or any(cur.get(k, 0) < n for k, n in op.at_least.items()) \
+                        or any(cur.get(k) is not None for k in op.not_exists):
                     raise TransactionFailed(i, op)
             for op in ops:  # all conditions passed -> apply
                 if isinstance(op, Put):
@@ -70,6 +71,8 @@ class MemoryStore(Store):
                 else:
                     cur = self._t[op.table][op.id]
                     cur.update(deepcopy(op.set))
+                    for k in op.remove:
+                        cur.pop(k, None)
                     for k, d in op.add.items():
                         cur[k] = cur.get(k, 0) + d
             self._persist()

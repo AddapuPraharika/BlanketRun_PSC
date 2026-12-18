@@ -11,7 +11,7 @@ from ..auth.tokens import AuthError, CognitoVerifier, DemoAuthenticator
 from ..config import Config
 from ..models.enums import Role
 from ..repositories.factory import create_store
-from ..services import notifications, registry
+from ..services import notifications, registry, uploads
 from ..services.context import Actor, Context
 from ..utils.clock import SystemClock
 from ..utils.errors import AppError, BadRequest, Forbidden, MethodNotAllowed, NotFound, Unauthenticated
@@ -41,7 +41,11 @@ def build_deps(cfg: Config, store=None, verifier=None, idp=None) -> Deps:
     """Wires auth. Demo auth can only exist when APP_ENV != production (Config also enforces this)."""
     if cfg.app_env == "production" and cfg.demo_mode:
         raise ConfigError("Demo mode is forbidden in production")
-    ctx = Context(store or create_store(cfg), SystemClock(), cfg, notifier=notifications.build_notifier(cfg))
+    try:
+        storage = uploads.build_storage(cfg)
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+    ctx = Context(store or create_store(cfg), SystemClock(), cfg, notifier=notifications.build_notifier(cfg), storage=storage)
     demo = DemoAuthenticator() if cfg.demo_mode else None
     if verifier is None:
         if demo:
@@ -87,12 +91,28 @@ def _headers(origin: Optional[str], cfg: Config, request_id: str, extra: Optiona
          "Strict-Transport-Security": "max-age=63072000; includeSubDomains", "X-Request-Id": request_id, "Vary": "Origin"}
     if origin and origin in cfg.cors_origins:
         h.update({"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
-                  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Max-Age": "600"})
+                  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS", "Access-Control-Max-Age": "600"})
     return {**h, **(extra or {})}
 
 
 def _respond(status: int, payload, origin, cfg, rid, extra=None) -> dict:
     return {"statusCode": status, "headers": _headers(origin, cfg, rid, extra), "body": "" if status == 204 else json.dumps(payload, separators=(",", ":"))}
+
+
+def _respond_binary(status: int, data: bytes, content_type: str, origin, cfg, rid) -> dict:
+    import base64
+    headers = _headers(
+        origin,
+        cfg,
+        rid,
+        {"Content-Type": content_type, "Content-Disposition": "inline", "Cache-Control": "private, max-age=300"},
+    )
+    return {
+        "statusCode": status,
+        "headers": headers,
+        "body": base64.b64encode(data).decode("ascii"),
+        "isBase64Encoded": True,
+    }
 
 
 def handle_event(event: dict, deps: Deps) -> dict:
@@ -113,9 +133,15 @@ def handle_event(event: dict, deps: Deps) -> dict:
             raise NotFound("Resource not found")
         if route.demo_only and not cfg.demo_mode:
             raise NotFound("Resource not found")
-        body = parse_body(event.get("body"), bool(event.get("isBase64Encoded")), headers.get("content-type", ""), cfg.max_body_bytes) \
-            if method in ("POST", "PUT", "PATCH") else {}
-        check_fields(body, route.fields)
+        if path.startswith("/uploads/local/") and (cfg.app_env == "production" or cfg.storage_backend != "local"):
+            raise NotFound("Resource not found")
+        is_local_upload = path.startswith("/uploads/local/") and method == "PUT"
+        if is_local_upload:
+            body = {"_raw": event.get("body"), "_b64": bool(event.get("isBase64Encoded")), "_ctype": headers.get("content-type", "")}
+        else:
+            body = parse_body(event.get("body"), bool(event.get("isBase64Encoded")), headers.get("content-type", ""), cfg.max_body_bytes) \
+                if method in ("POST", "PUT", "PATCH") else {}
+            check_fields(body, route.fields)
         token = None
         if not route.public:
             actor, token = authenticate(deps, headers)
@@ -124,6 +150,9 @@ def handle_event(event: dict, deps: Deps) -> dict:
         qs = {k: v for k, v in (event.get("queryStringParameters") or {}).items() if isinstance(v, str)}
         req = Request(method, path, params, qs, body, headers, rid, deps, actor, token)
         result = route.handler(req)
+        if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], bytes):
+            status = 200
+            return _respond_binary(200, result[0], result[1], origin, cfg, rid)
         code, payload = result if isinstance(result, tuple) else (200, result)
         status = code
         return _respond(code, payload, origin, cfg, rid)

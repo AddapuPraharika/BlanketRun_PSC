@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ArrowLeft, PackagePlus } from 'lucide-react';
 import { donationsApi, placesApi } from '../../api/endpoints';
 import { normalizeApiError } from '../../api/client';
+import { DonationImageUploader, type StagedImage } from '../../components/donations/DonationImages';
 import { ErrorBanner } from '../../components/ui/States';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -38,6 +39,7 @@ export function AddDonationPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const [centres, setCentres] = useState<Place[]>([]);
+  const [stagedImages, setStagedImages] = useState<StagedImage[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const isCentreManager = user?.role === 'CENTRE_MANAGER';
@@ -46,6 +48,7 @@ export function AddDonationPage() {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<DonationFormValues>({
     resolver: zodResolver(donationSchema),
@@ -83,6 +86,7 @@ export function AddDonationPage() {
         condition: values.condition,
         size: values.size || undefined,
         description: values.description || undefined,
+        image_keys: stagedImages.length > 0 ? stagedImages.map((img) => img.key) : undefined,
       });
       toast.success('Donation registered', `Batch ${created.id} added to inventory.`);
       navigate(`/donations/${created.id}`);
@@ -194,6 +198,13 @@ export function AddDonationPage() {
             />
             {errors.description && <p className="mt-1 text-xs text-red-600">{errors.description.message}</p>}
           </div>
+
+          <DonationImageUploader
+            centreId={isCentreManager ? user?.centre_id || undefined : watch('centre_id') || undefined}
+            staged={stagedImages}
+            onStagedChange={setStagedImages}
+            disabled={isSubmitting}
+          />
 
           <div className="flex justify-end gap-3 pt-2">
             <Link to="/donations" className="btn-secondary">

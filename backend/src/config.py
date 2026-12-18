@@ -33,6 +33,14 @@ class Config:
     ses_sender_email: Optional[str] = None
     sns_topic_arn: Optional[str] = None
     notification_max_retries: int = 3
+    # Uploads / Storage (Phase 8)
+    storage_backend: str = "local"           # local | s3
+    upload_bucket: Optional[str] = None
+    local_upload_dir: str = ".local-uploads"
+    local_upload_base_url: str = "http://127.0.0.1:3001"
+    max_image_bytes: int = 5 * 1024 * 1024
+    upload_url_ttl_seconds: int = 300
+    download_url_ttl_seconds: int = 300
 
     def __post_init__(self):
         if self.app_env == "production" and self.demo_mode:
@@ -40,6 +48,10 @@ class Config:
         total = self.w_urgency + self.w_distance + self.w_availability + self.w_age
         if abs(total - 1.0) > 1e-9:
             raise ValueError(f"matching weights must sum to 1.0, got {total}")
+        if not 1 <= self.max_image_bytes <= 10 * 1024 * 1024:
+            raise ValueError("MAX_IMAGE_BYTES must be between 1 and 10485760 bytes")
+        if not (1 <= self.upload_url_ttl_seconds <= 900 and 1 <= self.download_url_ttl_seconds <= 900):
+            raise ValueError("Signed upload/download URL TTL must be between 1 and 900 seconds")
 
     @classmethod
     def from_env(cls, env=None) -> "Config":
@@ -63,4 +75,11 @@ class Config:
             ses_sender_email=e.get("SES_SENDER_EMAIL") or None,
             sns_topic_arn=e.get("SNS_TOPIC_ARN") or None,
             notification_max_retries=int(e.get("NOTIFICATION_MAX_RETRIES", "3")),
+            storage_backend=e.get("STORAGE_BACKEND") or ("s3" if e.get("UPLOAD_BUCKET") else "local"),
+            upload_bucket=e.get("UPLOAD_BUCKET") or None,
+            local_upload_dir=e.get("LOCAL_UPLOAD_DIR", ".local-uploads"),
+            local_upload_base_url=e.get("LOCAL_UPLOAD_BASE_URL", "http://127.0.0.1:3001").rstrip("/"),
+            max_image_bytes=int(e.get("MAX_IMAGE_BYTES", str(5 * 1024 * 1024))),
+            upload_url_ttl_seconds=int(e.get("UPLOAD_URL_TTL_SECONDS", "300")),
+            download_url_ttl_seconds=int(e.get("DOWNLOAD_URL_TTL_SECONDS", "300")),
         )

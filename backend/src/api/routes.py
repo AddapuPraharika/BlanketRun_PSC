@@ -3,7 +3,7 @@ import re
 
 from ..auth.roles import from_api, to_api
 from ..models.enums import Role
-from ..services import analytics, audit, deliveries as dlv, inventory, matching, notifications, queries, registry, reservations as rsv
+from ..services import analytics, audit, deliveries as dlv, inventory, matching, notifications, queries, registry, reservations as rsv, uploads
 from ..services import shelter_requests as reqs
 from ..utils.errors import BadRequest, Conflict, NotFound, ValidationError
 from ..utils.validation import text
@@ -218,6 +218,49 @@ def adjust_stock(req):
 def inspect(req):
     queries.get_donation(req.ctx, req.actor, req.params["id"])
     return inventory.inspect_donation(req.ctx, req.actor, req.params["id"], req.body.get("outcome"))
+
+
+# ------------------------------------------------------------------ donation image uploads
+@R.add("POST", "/uploads/presign", roles={A, CM}, fields={"centre_id", "filename", "content_type", "size_bytes"})
+def presign_upload(req):
+    return uploads.request_upload_url(req.ctx, req.actor, req.body)
+
+
+@R.add("POST", "/uploads/{id}/verify", roles={A, CM})
+def verify_upload(req):
+    return uploads.verify_upload(req.ctx, req.actor, req.params["id"])
+
+
+@R.add("GET", "/donations/{id}/images", roles={A, CM})
+def list_donation_images(req):
+    return {"items": uploads.list_donation_images(req.ctx, req.actor, req.params["id"])}
+
+
+@R.add("POST", "/donations/{id}/images", roles={A, CM}, fields={"image_keys"})
+def attach_donation_images(req):
+    return uploads.attach_images_to_donation(req.ctx, req.actor, req.params["id"], req.body.get("image_keys"))
+
+
+@R.add("DELETE", "/donations/{id}/images/{image_id}", roles={A, CM})
+def delete_donation_image(req):
+    return uploads.delete_donation_image(req.ctx, req.actor, req.params["id"], req.params["image_id"])
+
+
+@R.add("PUT", "/uploads/local/{id}", public=True)
+def local_upload_put(req):
+    return uploads.handle_local_upload(
+        req.ctx,
+        req.params["id"],
+        req.query,
+        req.body.get("_raw"),
+        bool(req.body.get("_b64")),
+        str(req.body.get("_ctype", "")),
+    )
+
+
+@R.add("GET", "/uploads/local/{id}", public=True)
+def local_upload_get(req):
+    return uploads.handle_local_download(req.ctx, req.params["id"], req.query)
 
 
 # ------------------------------------------------------------------ shelter requests

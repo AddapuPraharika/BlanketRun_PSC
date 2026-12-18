@@ -24,6 +24,7 @@ class Context:
     clock: object
     config: Config
     notifier: Optional[object] = None
+    storage: Optional[object] = None
 
     def now(self):
         return self.clock.now()

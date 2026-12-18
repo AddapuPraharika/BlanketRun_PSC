@@ -90,26 +90,40 @@ class DynamoStore(Store):
             if op.if_absent:
                 item.update(ConditionExpression="attribute_not_exists(#pk)", ExpressionAttributeNames={"#pk": "id"})
             return {"Put": item}
-        names, vals, sets, conds = {"#pk": "id"}, {}, [], ["attribute_exists(#pk)"]
+        names, vals, sets, removes, conds = {"#pk": "id"}, {}, [], [], ["attribute_exists(#pk)"]
         for i, (k, v) in enumerate(op.set.items()):
             names[f"#s{i}"], vals[f":s{i}"] = k, to_ddb(v)
             sets.append(f"#s{i} = :s{i}")
         for i, (k, d) in enumerate(op.add.items()):
             names[f"#a{i}"], vals[f":a{i}"] = k, to_ddb(d)
             sets.append(f"#a{i} = #a{i} + :a{i}")
+        for i, k in enumerate(op.remove):
+            names[f"#r{i}"] = k
+            removes.append(f"#r{i}")
         for i, (k, v) in enumerate(op.expect.items()):
             names[f"#e{i}"], vals[f":e{i}"] = k, to_ddb(v)
             conds.append(f"#e{i} = :e{i}")
         for i, (k, n) in enumerate(op.at_least.items()):
             names[f"#g{i}"], vals[f":g{i}"] = k, to_ddb(n)
             conds.append(f"#g{i} >= :g{i}")
-        if not sets:
-            raise ValueError("Update needs at least one set/add field")
-        return {"Update": {
+        for i, k in enumerate(op.not_exists):
+            names[f"#ne{i}"] = k
+            conds.append(f"attribute_not_exists(#ne{i})")
+        if not sets and not removes:
+            raise ValueError("Update needs at least one set/add/remove field")
+        expr_parts = []
+        if sets:
+            expr_parts.append("SET " + ", ".join(sets))
+        if removes:
+            expr_parts.append("REMOVE " + ", ".join(removes))
+        upd = {
             "TableName": self._tn(op.table), "Key": {"id": {"S": op.id}},
-            "UpdateExpression": "SET " + ", ".join(sets), "ConditionExpression": " AND ".join(conds),
-            "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals,
-        }}
+            "UpdateExpression": " ".join(expr_parts), "ConditionExpression": " AND ".join(conds),
+            "ExpressionAttributeNames": names,
+        }
+        if vals:
+            upd["ExpressionAttributeValues"] = vals
+        return {"Update": upd}
 
     def transact(self, ops: list[Op]) -> None:
         items = [self._build(op) for op in ops]

@@ -88,7 +88,7 @@ def test_dynamodb_ensure_tables_enables_ttl_and_persists_across_store_instances(
         ensure_tables(client, "p6")
 
         report = verify_tables(client, "p6")
-        assert len(report) == 10
+        assert len(report) == 11
         assert all(info["exists"] and info["missing_gsis"] == [] for info in report.values())
 
         ttl = client.describe_time_to_live(TableName="p6-idempotency")["TimeToLiveDescription"]

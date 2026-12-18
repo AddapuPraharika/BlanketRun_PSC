@@ -4,14 +4,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react';
-import { donationsApi, matchingApi, placesApi } from '../../api/endpoints';
+import { donationsApi, matchingApi, placesApi, uploadsApi } from '../../api/endpoints';
 import { normalizeApiError } from '../../api/client';
+import { DonationImageGallery, DonationImageUploader } from '../../components/donations/DonationImages';
 import { MatchScoreCard } from '../../components/matching/MatchScoreCard';
 import { SeedBadge, StatusBadge } from '../../components/ui/Badges';
 import { ConfirmDialog, ErrorBanner, PageLoader } from '../../components/ui/States';
 import { useToast } from '../../context/ToastContext';
 import { formatCategory, formatDateTime } from '../../lib/format';
-import type { Donation, InspectionOutcome, Opportunity, Place } from '../../types/api';
+import type { Donation, ImageRecord, InspectionOutcome, Opportunity, Place } from '../../types/api';
 
 const stockSchema = z.object({
   delta: z.coerce
@@ -30,6 +31,8 @@ export function DonationDetailPage() {
 
   const [donation, setDonation] = useState<Donation | null>(null);
   const [centre, setCentre] = useState<Place | null>(null);
+  const [images, setImages] = useState<ImageRecord[]>([]);
+  const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
   const [matches, setMatches] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,12 +56,14 @@ export function DonationDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const [don, matchRes] = await Promise.all([
+      const [don, matchRes, imgRes] = await Promise.all([
         donationsApi.getDonation(id),
         matchingApi.matchDonation(id, { limit: 10 }),
+        uploadsApi.listDonationImages(id).catch(() => ({ items: [] })),
       ]);
       setDonation(don);
       setMatches(matchRes.items);
+      setImages(imgRes.items);
       const ctr = await placesApi.getCentre(don.centre_id);
       setCentre(ctr);
     } catch (err) {
@@ -108,6 +113,27 @@ export function DonationDetailPage() {
       toast.error('Inspection failed', normalizeApiError(err).message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleAttachImages = async (keys: string[]) => {
+    if (!id || keys.length === 0) return;
+    await uploadsApi.attachDonationImages(id, keys);
+    toast.success('Photos attached', `${keys.length} verified photo(s) added to donation.`);
+    await load();
+  };
+
+  const handleDeleteImage = async (imageId: string) => {
+    if (!id) return;
+    setDeletingImageId(imageId);
+    try {
+      await uploadsApi.deleteDonationImage(id, imageId);
+      toast.info('Photo removed', 'Image deleted from donation.');
+      await load();
+    } catch (err) {
+      toast.error('Delete failed', normalizeApiError(err).message);
+    } finally {
+      setDeletingImageId(null);
     }
   };
 
@@ -247,6 +273,20 @@ export function DonationDetailPage() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="card space-y-4 p-6">
+        <h2 className="text-base font-bold text-winter-900">Donation Photos</h2>
+        <DonationImageGallery
+          images={images}
+          onDelete={handleDeleteImage}
+          deletingId={deletingImageId}
+        />
+        <DonationImageUploader
+          centreId={donation.centre_id}
+          existingCount={images.length}
+          onUploadedForDonation={handleAttachImages}
+        />
       </div>
 
       <div className="space-y-3">

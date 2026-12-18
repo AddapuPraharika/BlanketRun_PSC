@@ -17,6 +17,10 @@ TABLES: dict[str, dict[str, tuple[str, str | None]]] = {
         "centre_id-index": ("centre_id", "created_at"),
     },
     "notifications": {"user_id-index": ("user_id", "created_at")},
+    "images": {
+        "donation_id-index": ("donation_id", "created_at"),
+        "centre_id-index": ("centre_id", "created_at"),
+    },
     "audit_logs": {"entity_key-index": ("entity_key", "created_at")},
     "idempotency": {},  # TTL attribute: `ttl` (epoch seconds)
 }

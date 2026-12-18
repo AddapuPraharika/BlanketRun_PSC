@@ -2,9 +2,10 @@
 
 All multi-record changes go through `transact`, which is all-or-nothing:
   Put    - create an item (fails if it already exists when if_absent=True)
-  Update - SET fields and/or ADD deltas to numeric fields, guarded by conditions:
-             expect   {attr: value}   attribute must equal value
-             at_least {attr: n}       numeric attribute must be >= n
+  Update - SET/REMOVE fields and/or ADD deltas to numeric fields, guarded by conditions:
+             expect     {attr: value}   attribute must equal value
+             at_least   {attr: n}       numeric attribute must be >= n
+             not_exists (attr, ...)     attribute must not exist (or be null)
            (the item must exist)
 Conditions are evaluated by the store atomically with the write, so they hold under concurrency."""
 from abc import ABC, abstractmethod
@@ -27,8 +28,10 @@ class Update:
     id: str
     set: dict = field(default_factory=dict)
     add: dict = field(default_factory=dict)
+    remove: tuple = ()
     expect: dict = field(default_factory=dict)
     at_least: dict = field(default_factory=dict)
+    not_exists: tuple = ()
 
 
 Op = Union[Put, Update]

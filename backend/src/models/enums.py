@@ -88,3 +88,9 @@ class NotificationEvent(str, Enum):
     RECEIPT_CONFIRMED = "receipt_confirmed"
     DELIVERY_DISCREPANCY = "delivery_discrepancy"
     ACCOUNT_CONFIRMED = "account_confirmed"
+
+
+class ImageStatus(str, Enum):
+    PENDING = "pending"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
