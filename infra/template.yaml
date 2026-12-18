@@ -102,6 +102,8 @@ Resources:
   # ------------------------------------------------------------------
   UsersTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-users
       BillingMode: PAY_PER_REQUEST
@@ -125,6 +127,8 @@ Resources:
 
   CentresTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-centres
       BillingMode: PAY_PER_REQUEST
@@ -139,6 +143,8 @@ Resources:
 
   SheltersTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-shelters
       BillingMode: PAY_PER_REQUEST
@@ -153,6 +159,8 @@ Resources:
 
   DonationsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-donations
       BillingMode: PAY_PER_REQUEST
@@ -180,6 +188,8 @@ Resources:
 
   RequestsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-requests
       BillingMode: PAY_PER_REQUEST
@@ -207,6 +217,8 @@ Resources:
 
   ReservationsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-reservations
       BillingMode: PAY_PER_REQUEST
@@ -246,6 +258,8 @@ Resources:
 
   DeliveriesTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-deliveries
       BillingMode: PAY_PER_REQUEST
@@ -293,6 +307,8 @@ Resources:
 
   NotificationsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-notifications
       BillingMode: PAY_PER_REQUEST
@@ -320,6 +336,8 @@ Resources:
 
   AuditLogsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-audit_logs
       BillingMode: PAY_PER_REQUEST
@@ -347,6 +365,8 @@ Resources:
 
   IdempotencyTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-idempotency
       BillingMode: PAY_PER_REQUEST
@@ -362,6 +382,8 @@ Resources:
 
   ImagesTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: !Sub blanketrun-${EnvironmentName}-images
       BillingMode: PAY_PER_REQUEST
@@ -402,6 +424,8 @@ Resources:
   # ------------------------------------------------------------------
   UploadsBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub blanketrun-${EnvironmentName}-uploads-${AWS::AccountId}
       BucketEncryption:
@@ -439,8 +463,17 @@ Resources:
           ThrottlingRateLimit: 50
           ThrottlingBurstLimit: 100
 
+  BlanketRunApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/blanketrun-${EnvironmentName}-api
+      RetentionInDays: 14
+
   BlanketRunApiFunction:
     Type: AWS::Serverless::Function
+    DependsOn: BlanketRunApiLogGroup
+    Metadata:
+      BuildMethod: makefile
     Properties:
       FunctionName: !Sub blanketrun-${EnvironmentName}-api
       CodeUri: ../backend/
@@ -521,6 +554,26 @@ Resources:
             Enabled: true
             Input: '{"source":"aws.events","detail-type":"Scheduled Event"}'
 
+  # ------------------------------------------------------------------
+  # 4. CloudWatch Error Alarm (Lambda)
+  # ------------------------------------------------------------------
+  BlanketRunApiErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub blanketrun-${EnvironmentName}-api-errors
+      AlarmDescription: Triggers when BlanketRun API Lambda records 5 or more execution errors within 5 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref BlanketRunApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
 Outputs:
   ApiBaseUrl:
     Description: API Gateway base URL for VITE_API_BASE_URL
@@ -537,3 +590,9 @@ Outputs:
   UploadsBucketName:
     Description: Private S3 bucket for donation images (UPLOAD_BUCKET)
     Value: !Ref UploadsBucket
+  LogGroupName:
+    Description: CloudWatch Log Group with 14-day retention for BlanketRun API Lambda
+    Value: !Ref BlanketRunApiLogGroup
+  ErrorsAlarmName:
+    Description: CloudWatch Alarm tracking Lambda execution errors
+    Value: !Ref BlanketRunApiErrorsAlarm
