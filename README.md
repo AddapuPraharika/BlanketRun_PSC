@@ -145,9 +145,16 @@ Start reading at `docs/ARCHITECTURE.md`, then `docs/API_DOCUMENTATION.md`.
   with a plain-language explanation per factor; distance uses the Haversine formula.
 - **Roles come from the database, never from the client or token;** records you may not see return 404; request bodies are allow-listed.
 
-## AI development tools used
-This project was designed and implemented with **Claude (Anthropic)** acting as software architect, backend engineer and test author, under the
-direction of the project owner. No other AI development tools have been used so far.
+
+## Project Team
+
+This project is developed by **Charan, Praharika, and Sahitya** as part of the AWS Winter Hacks – Bharat Builds Tour.
+
+## Live Application
+
+**Status:** Deployment pending.
+
+**Live URL:** Coming soon.
 
 ## Git
 The ZIP contains no `.git` folder. The accompanying `blanketrun.bundle` file contains the full commit history:
