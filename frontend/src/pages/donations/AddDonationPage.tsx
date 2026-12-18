@@ -32,7 +32,8 @@ const donationSchema = z.object({
   description: z.string().trim().max(500, 'Description must be at most 500 characters').optional(),
 });
 
-type DonationFormValues = z.infer<typeof donationSchema>;
+type DonationFormInput = z.input<typeof donationSchema>;
+type DonationFormValues = z.output<typeof donationSchema>;
 
 export function AddDonationPage() {
   const { user } = useAuth();
@@ -50,7 +51,7 @@ export function AddDonationPage() {
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<DonationFormValues>({
+  } = useForm<DonationFormInput, unknown, DonationFormValues>({
     resolver: zodResolver(donationSchema),
     defaultValues: {
       centre_id: user?.centre_id || '',

@@ -25,7 +25,8 @@ const placeSchema = z.object({
     .transform((v) => (v === '' || v === undefined ? null : Number(v))),
 });
 
-type PlaceFormValues = z.infer<typeof placeSchema>;
+type PlaceFormInput = z.input<typeof placeSchema>;
+type PlaceFormValues = z.output<typeof placeSchema>;
 
 function PlaceModal({
   open,
@@ -46,7 +47,7 @@ function PlaceModal({
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<PlaceFormValues>({
+  } = useForm<PlaceFormInput, unknown, PlaceFormValues>({
     resolver: zodResolver(placeSchema),
     defaultValues: initial
       ? {

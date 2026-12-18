@@ -65,7 +65,8 @@ export function DeliveryDetailPage() {
     note: z.string().trim().max(500, 'Note must be at most 500 characters').optional(),
   });
 
-  type ReceiptFormValues = z.infer<typeof receiptSchema>;
+  type ReceiptFormInput = z.input<typeof receiptSchema>;
+  type ReceiptFormValues = z.output<typeof receiptSchema>;
 
   const {
     register,
@@ -73,7 +74,7 @@ export function DeliveryDetailPage() {
     watch,
     reset,
     formState: { errors, isSubmitting: submittingReceipt },
-  } = useForm<ReceiptFormValues>({
+  } = useForm<ReceiptFormInput, unknown, ReceiptFormValues>({
     resolver: zodResolver(receiptSchema),
     defaultValues: { received_qty: 0, note: '' },
   });

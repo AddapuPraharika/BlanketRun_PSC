@@ -31,7 +31,8 @@ const requestSchema = z.object({
   notes: z.string().trim().max(500, 'Notes must be at most 500 characters').optional(),
 });
 
-type RequestFormValues = z.infer<typeof requestSchema>;
+type RequestFormInput = z.input<typeof requestSchema>;
+type RequestFormValues = z.output<typeof requestSchema>;
 
 export function CreateRequestPage() {
   const { user } = useAuth();
@@ -47,7 +48,7 @@ export function CreateRequestPage() {
     handleSubmit,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<RequestFormValues>({
+  } = useForm<RequestFormInput, unknown, RequestFormValues>({
     resolver: zodResolver(requestSchema),
     defaultValues: {
       shelter_id: user?.shelter_id || '',

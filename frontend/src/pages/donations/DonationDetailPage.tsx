@@ -23,7 +23,8 @@ const stockSchema = z.object({
   reason: z.string().trim().min(1, 'Reason is required').max(200, 'Max 200 characters'),
 });
 
-type StockFormValues = z.infer<typeof stockSchema>;
+type StockFormInput = z.input<typeof stockSchema>;
+type StockFormValues = z.output<typeof stockSchema>;
 
 export function DonationDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -46,7 +47,7 @@ export function DonationDetailPage() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<StockFormValues>({
+  } = useForm<StockFormInput, unknown, StockFormValues>({
     resolver: zodResolver(stockSchema),
     defaultValues: { delta: 5, reason: '' },
   });
