@@ -1,101 +1,125 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { AppShell } from './components/layout/AppShell';
-import { AuthProvider } from './context/AuthContext';
-import { ToastProvider } from './context/ToastContext';
-import { AnalyticsPage } from './pages/admin/AnalyticsPage';
-import { AuditLogsPage } from './pages/admin/AuditLogsPage';
-import { UsersManagementPage } from './pages/admin/UsersManagementPage';
-import { ConfirmEmailPage } from './pages/auth/ConfirmEmailPage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { DeliveriesPage } from './pages/deliveries/DeliveriesPage';
-import { DeliveryDetailPage } from './pages/deliveries/DeliveryDetailPage';
-import { AddDonationPage } from './pages/donations/AddDonationPage';
-import { DonationDetailPage } from './pages/donations/DonationDetailPage';
-import { DonationsListPage } from './pages/donations/DonationsListPage';
-import { LandingPage } from './pages/LandingPage';
-import { SmartMatchingPage } from './pages/matching/SmartMatchingPage';
-import { NotificationPreferencesPage } from './pages/notifications/NotificationPreferencesPage';
-import { NotificationsPage } from './pages/notifications/NotificationsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { CreateRequestPage } from './pages/requests/CreateRequestPage';
-import { RequestsManagementPage } from './pages/requests/RequestsManagementPage';
-import { ReservationsPage } from './pages/reservations/ReservationsPage';
-import { SheltersDirectoryPage } from './pages/shelters/SheltersDirectoryPage';
-import { NotFoundPage, UnauthorizedPage } from './pages/StatusPages';
-import { OpportunitiesPage } from './pages/volunteer/OpportunitiesPage';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { GuestOutlet, ProtectedOutlet, RoleOutlet } from "./components/Guards";
+import { AuthProvider } from "./lib/auth";
+import { About } from "./pages/About";
+import { ForgotPassword } from "./pages/ForgotPassword";
+import { HowItWorks } from "./pages/HowItWorks";
+import { Landing } from "./pages/Landing";
+import { Login } from "./pages/Login";
+import { Onboarding } from "./pages/Onboarding";
+import { Register } from "./pages/Register";
+import { ResetPassword } from "./pages/ResetPassword";
+import { VerifyEmail } from "./pages/VerifyEmail";
+import {
+  CentreDashboard,
+  CentreDeliveries,
+  CentreDonationNew,
+  CentreDonations,
+  CentreLayout,
+  CentreProfile,
+  CentreReservations,
+  CentreSettings,
+} from "./pages/dashboards/Centre";
+import {
+  NgoDashboard,
+  NgoDeliveries,
+  NgoDonations,
+  NgoLayout,
+  NgoProfile,
+  NgoReports,
+  NgoRequests,
+  NgoSettings,
+} from "./pages/dashboards/Ngo";
+import {
+  ShelterDashboard,
+  ShelterDeliveries,
+  ShelterLayout,
+  ShelterMatches,
+  ShelterProfile,
+  ShelterRequestNew,
+  ShelterRequests,
+  ShelterSettings,
+} from "./pages/dashboards/Shelter";
+import {
+  VolunteerDashboard,
+  VolunteerHistory,
+  VolunteerLayout,
+  VolunteerOpportunities,
+  VolunteerProfile,
+  VolunteerSettings,
+  VolunteerTasks,
+} from "./pages/dashboards/Volunteer";
 
-export function AppRoutes() {
-  return (
-    <Routes>
-      {/* Public routes */}
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/confirm-email" element={<ConfirmEmailPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
-      {/* Authenticated shell */}
-      <Route element={<ProtectedRoute />}>
-        <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/shelters" element={<SheltersDirectoryPage />} />
-          <Route path="/requests" element={<RequestsManagementPage />} />
-          <Route path="/reservations" element={<ReservationsPage />} />
-          <Route path="/deliveries" element={<DeliveriesPage />} />
-          <Route path="/deliveries/:id" element={<DeliveryDetailPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
-
-          {/* Donation Inventory (NGO_ADMIN & CENTRE_MANAGER) */}
-          <Route element={<ProtectedRoute allowedRoles={['NGO_ADMIN', 'CENTRE_MANAGER']} />}>
-            <Route path="/donations" element={<DonationsListPage />} />
-            <Route path="/donations/new" element={<AddDonationPage />} />
-            <Route path="/donations/:id" element={<DonationDetailPage />} />
-          </Route>
-
-          {/* Request Creation (NGO_ADMIN & SHELTER_MANAGER) */}
-          <Route element={<ProtectedRoute allowedRoles={['NGO_ADMIN', 'SHELTER_MANAGER']} />}>
-            <Route path="/requests/new" element={<CreateRequestPage />} />
-          </Route>
-
-          {/* Smart Matching (NGO_ADMIN, CENTRE_MANAGER, SHELTER_MANAGER) */}
-          <Route element={<ProtectedRoute allowedRoles={['NGO_ADMIN', 'CENTRE_MANAGER', 'SHELTER_MANAGER']} />}>
-            <Route path="/matching" element={<SmartMatchingPage />} />
-          </Route>
-
-          {/* Volunteer Opportunities (VOLUNTEER & NGO_ADMIN) */}
-          <Route element={<ProtectedRoute allowedRoles={['VOLUNTEER', 'NGO_ADMIN']} />}>
-            <Route path="/opportunities" element={<OpportunitiesPage />} />
-          </Route>
-
-          {/* Admin-only pages */}
-          <Route element={<ProtectedRoute allowedRoles={['NGO_ADMIN']} />}>
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/users" element={<UsersManagementPage />} />
-            <Route path="/audit-logs" element={<AuditLogsPage />} />
-          </Route>
-        </Route>
-      </Route>
-
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
-  );
-}
+const queryClient = new QueryClient();
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<GuestOutlet />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Route>
+            <Route path="/" element={<Landing />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
+
+            <Route element={<ProtectedOutlet />}>
+              <Route path="/onboarding" element={<Onboarding />} />
+              <Route element={<RoleOutlet roles={["ngo_admin"]} />}>
+                <Route element={<NgoLayout />}>
+                  <Route path="/ngo/dashboard" element={<NgoDashboard />} />
+                  <Route path="/ngo/profile" element={<NgoProfile />} />
+                  <Route path="/ngo/donations" element={<NgoDonations />} />
+                  <Route path="/ngo/requests" element={<NgoRequests />} />
+                  <Route path="/ngo/deliveries" element={<NgoDeliveries />} />
+                  <Route path="/ngo/reports" element={<NgoReports />} />
+                  <Route path="/ngo/settings" element={<NgoSettings />} />
+                </Route>
+              </Route>
+              <Route element={<RoleOutlet roles={["centre_manager"]} />}>
+                <Route element={<CentreLayout />}>
+                  <Route path="/centre/dashboard" element={<CentreDashboard />} />
+                  <Route path="/centre/profile" element={<CentreProfile />} />
+                  <Route path="/centre/donations" element={<CentreDonations />} />
+                  <Route path="/centre/donations/new" element={<CentreDonationNew />} />
+                  <Route path="/centre/reservations" element={<CentreReservations />} />
+                  <Route path="/centre/deliveries" element={<CentreDeliveries />} />
+                  <Route path="/centre/settings" element={<CentreSettings />} />
+                </Route>
+              </Route>
+              <Route element={<RoleOutlet roles={["shelter_manager"]} />}>
+                <Route element={<ShelterLayout />}>
+                  <Route path="/shelter/dashboard" element={<ShelterDashboard />} />
+                  <Route path="/shelter/profile" element={<ShelterProfile />} />
+                  <Route path="/shelter/requests" element={<ShelterRequests />} />
+                  <Route path="/shelter/requests/new" element={<ShelterRequestNew />} />
+                  <Route path="/shelter/matches" element={<ShelterMatches />} />
+                  <Route path="/shelter/deliveries" element={<ShelterDeliveries />} />
+                  <Route path="/shelter/settings" element={<ShelterSettings />} />
+                </Route>
+              </Route>
+              <Route element={<RoleOutlet roles={["volunteer"]} />}>
+                <Route element={<VolunteerLayout />}>
+                  <Route path="/volunteer/dashboard" element={<VolunteerDashboard />} />
+                  <Route path="/volunteer/profile" element={<VolunteerProfile />} />
+                  <Route path="/volunteer/opportunities" element={<VolunteerOpportunities />} />
+                  <Route path="/volunteer/tasks" element={<VolunteerTasks />} />
+                  <Route path="/volunteer/history" element={<VolunteerHistory />} />
+                  <Route path="/volunteer/settings" element={<VolunteerSettings />} />
+                </Route>
+              </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
